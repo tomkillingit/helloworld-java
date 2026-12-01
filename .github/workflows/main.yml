@@ -1,51 +1,57 @@
 name: Build Test Deploy
-on : 
-  workflow_dispatch :
-  push :
+on:
+  workflow_dispatch:
+  push:
     branches:
-      -main
-
+      - main
 env:
   DEPLOY_ENV: production
   MAVEN_OPTS: "-Dmaven.repo.local=${{github.workspace}}/.m2/repository"
   
 jobs:
   build:
+    name: Build and Cache Dependencies
     runs-on: ubuntu-24.04
-    name: Maven build and dependency
-    steps :
-      - name: checkout
+    steps:
+      - name: Checkout
         uses: actions/checkout@v6.1.0
       - name: Setup Java JDK
         uses: actions/setup-java@v6.2.0
-        with: 
-          java-version: '17'
-          distribution: 'temurin' 
+        with:
+          java-version-file: # optional
       - name: Cache
         uses: actions/cache@v5.1.0
-        with: 
+        with:
           path: ${{github.workspace}}/.m2/repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-      - name: build maven sans tests
+      - name: Build Maven sans les tests
         run: mvn clean package -DskipTests
+      - name: Upload a Build Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: helloworld-${{ env.DEPLOY_ENV }}
+          path: target/helloworld-1.0-SNAPSHOT.jar
+        
   test:
-    runs-on: ubuntu-22.04
-    name: JaCoCo tests
+    name: Run Tests
+    runs-on: ubuntu-24.04
     needs: build
-    steps :
-      - name: checkout
-        uses: actions/checkout@v6.1.0
-      - name: Setup Java JDK
-        uses: actions/setup-java@v6.2.0
-        with: 
-          java-version: '17'
-          distribution: 'temurin' 
-      - name: Cache
-        uses: actions/cache@v5.1.0
-        with: 
-          path: ${{github.workspace}}/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-      - name: Affichage de l'environement
-        run: 'echo "Environement de test : $DEPLOY_ENV"'
-      - name: Execution Tests
-        run: mvn test
+    steps:    
+        - name: Checkout
+          uses: actions/checkout@v6.1.0
+        - name: Setup Java JDK
+          uses: actions/setup-java@v6.2.0
+          with:
+           
+            java-version: '17'
+
+            java-version-file: # optional
+        - name: Cache
+          uses: actions/cache@v5.1.0
+          with:
+            path: ${{github.workspace}}/.m2/repository
+            key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+        - name: Affichage de l'environnement
+          run: 'echo "Environnement de test : $DEPLOY_ENV"'
+        - name: Execution des tests unitaires
+          run: mvn test
